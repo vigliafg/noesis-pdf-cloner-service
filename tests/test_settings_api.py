@@ -176,7 +176,7 @@ def _spec(client, name):
 def test_modello_llm_e_choice_con_i_modelli_approvati(admin_client):
     spec = _spec(admin_client, "PDF_LLM_MODEL")
     assert spec["kind"] == "choice"
-    assert "inception/mercury-2.5" in spec["choices"]
+    assert "inception/mercury-2.5" not in spec["choices"]  # ritirato
     assert "openai/gpt-oss-120b" in spec["choices"]
     assert "qwen/qwen3-30b-a3b-instruct-2507" in spec["choices"]
     assert "openai/gpt-6-luna" in spec["choices"]

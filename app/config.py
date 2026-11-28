@@ -14,6 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .envfile import config_path, parse_env_file
+from .models import normalize_llm_model
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -36,11 +37,11 @@ _FASTEST_PROMPT = (
 
 PRESETS: dict[str, dict] = {
     "normal": {
-        "fast": False, "worker": False, "model": "inception/mercury-2.5",
+        "fast": False, "worker": False, "model": "openai/gpt-oss-120b",
         "reasoning": "", "json": False, "pool": 4, "prompt": "",
     },
     "fast": {
-        "fast": True, "worker": True, "model": "inception/mercury-2.5",
+        "fast": True, "worker": True, "model": "openai/gpt-oss-120b",
         "reasoning": "", "json": False, "pool": 4, "prompt": "",
     },
     "fastest": {
@@ -138,7 +139,7 @@ class Settings:
     # ── motore ──────────────────────────────────────────────────────────
     pdf2zh_bin: str = ""
     openrouter_api_key: str = ""
-    llm_model: str = "inception/mercury-2.5"
+    llm_model: str = "openai/gpt-oss-120b"
     llm_base_url: str = "https://openrouter.ai/api/v1"
     # Timeout per singola chiamata LLM (secondi), allineato al desktop.
     llm_timeout: int = 90
@@ -178,11 +179,11 @@ class Settings:
         default_factory=lambda: {"google": 0, "bing": 0, "llm": 0}
     )
 
-    # Modello di costo LLM (Mercury/OpenRouter), prezzi USD per milione di token.
+    # Modello di costo LLM (gpt-oss-120b/OpenRouter), prezzi USD per milione di token.
     # Il fattore di overhead cattura i prompt ripetuti per chunk da pdf2zh_next
     # (calibrato empiricamente: vedi README "Stima del costo").
-    llm_price_prompt_per_mtok: float = 0.04
-    llm_price_completion_per_mtok: float = 0.15
+    llm_price_prompt_per_mtok: float = 0.05
+    llm_price_completion_per_mtok: float = 0.25
     llm_overhead_factor: float = 13.3
     llm_output_ratio: float = 1.09  # caratteri tradotti / caratteri sorgente
     chars_per_token: float = 4.0
@@ -297,7 +298,10 @@ class Settings:
             janitor_interval_seconds=_env_int("JANITOR_INTERVAL_SECONDS", 600),
             pdf2zh_bin=_env_str("PDF2ZH_BIN"),
             openrouter_api_key=_env_str("OPENROUTER_API_KEY"),
-            llm_model=_env_str("PDF_LLM_MODEL", preset_cfg["model"]),
+            llm_model=(
+                normalize_llm_model(_env_str("PDF_LLM_MODEL"))
+                or preset_cfg["model"]
+            ),
             llm_base_url=_env_str("PDF_LLM_BASE_URL", "https://openrouter.ai/api/v1"),
             llm_timeout=_env_int("PDF_LLM_TIMEOUT", 90),
             qps_google=_env_int("QPS_GOOGLE", 2),

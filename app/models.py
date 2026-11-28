@@ -15,10 +15,23 @@ from pydantic import BaseModel, Field
 
 # Motori di traduzione disponibili.
 # ``llm`` è il traduttore LLM: usa il percorso "OpenAI-compatibile" di
-# pdf2zh_next (flag ``--openai``) puntato a OpenRouter (modello Mercury), NON
-# OpenAI. L'alias storico ``openai`` è accettato e normalizzato a ``llm``.
+# pdf2zh_next (flag ``--openai``) puntato a OpenRouter (default
+# ``openai/gpt-oss-120b``), NON OpenAI. L'alias storico ``openai`` è accettato e
+# normalizzato a ``llm``.
 ENGINES: tuple[str, ...] = ("google", "bing", "llm")
 ENGINE_ALIASES: dict[str, str] = {"openai": "llm"}
+# Modelli ritirati dal provider: ignorati (si torna al default). Mercury è
+# stato ritirato da OpenRouter l'8/11/2026 e l'API Inception chiude il
+# 28/12/2026; un vecchio modello salvato non deve rompere il motore.
+RETIRED_MODEL_PREFIXES: tuple[str, ...] = ("inception/mercury",)
+
+
+def normalize_llm_model(model: str | None) -> str:
+    """Normalizza il modello LLM: i modelli ritirati valgono "default" ("")."""
+    value = (model or "").strip()
+    if value.lower().startswith(RETIRED_MODEL_PREFIXES):
+        return ""
+    return value
 ENGINE_LABELS: dict[str, str] = {
     "google": "Google",
     "bing": "Bing",

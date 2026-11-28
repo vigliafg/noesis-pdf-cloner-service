@@ -35,7 +35,8 @@ def test_presets_are_the_desktop_ones():
     assert PRESETS["fastest"]["model"] == "openai/gpt-oss-120b"
     assert PRESETS["fastest"]["reasoning"] == "minimal"
     assert PRESETS["fastest"]["pool"] == 8
-    assert PRESETS["fast"]["model"] == "inception/mercury-2.5"
+    assert PRESETS["normal"]["model"] == "openai/gpt-oss-120b"
+    assert PRESETS["fast"]["model"] == "openai/gpt-oss-120b"
 
 
 def test_fastest_applies_model_reasoning_and_pool(monkeypatch, tmp_path):
@@ -50,17 +51,17 @@ def test_fastest_applies_model_reasoning_and_pool(monkeypatch, tmp_path):
     assert settings.llm_base_url == "https://openrouter.ai/api/v1"
 
 
-def test_fast_and_normal_keep_mercury(monkeypatch, tmp_path):
+def test_fast_and_normal_use_gpt_oss(monkeypatch, tmp_path):
     fast = _settings(monkeypatch, tmp_path, "fast")
     assert fast.fast_engine is True
     assert fast.fast_worker is True
-    assert fast.llm_model == "inception/mercury-2.5"
+    assert fast.llm_model == "openai/gpt-oss-120b"
     assert fast.llm_pool_workers == 4
 
     normal = _settings(monkeypatch, tmp_path, "normal")
     assert normal.fast_engine is False
     assert normal.fast_worker is False
-    assert normal.llm_model == "inception/mercury-2.5"
+    assert normal.llm_model == "openai/gpt-oss-120b"
 
 
 def test_explicit_env_wins_over_preset(monkeypatch, tmp_path):
@@ -71,6 +72,15 @@ def test_explicit_env_wins_over_preset(monkeypatch, tmp_path):
     )
     assert settings.llm_model == "vendor/custom-model"
     assert settings.llm_pool_workers == 2
+
+
+def test_retired_mercury_env_falls_back_to_preset(monkeypatch, tmp_path):
+    """Un PDF_LLM_MODEL con Mercury (ritirato) non deve rompere il motore."""
+    settings = _settings(
+        monkeypatch, tmp_path, "normal",
+        PDF_LLM_MODEL="inception/mercury-2.5",
+    )
+    assert settings.llm_model == "openai/gpt-oss-120b"
 
 
 def test_unknown_preset_falls_back_to_fast(monkeypatch, tmp_path):
@@ -93,3 +103,11 @@ def test_engine_timeout_and_qps_are_configurable(monkeypatch, tmp_path):
     assert settings.llm_timeout == 45
     assert settings.qps_google == 1
     assert settings.qps_bing == 3
+
+
+def test_normalize_llm_model_ignores_retired_ids():
+    from app.models import normalize_llm_model
+
+    assert normalize_llm_model("inception/mercury-2.5") == ""
+    assert normalize_llm_model("Inception/Mercury-3") == ""
+    assert normalize_llm_model("openai/gpt-oss-120b") == "openai/gpt-oss-120b"

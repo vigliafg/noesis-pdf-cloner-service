@@ -58,7 +58,7 @@ Hai **due modi**, equivalenti:
    | `PAGE_CONCURRENCY` | autosize | pagine in parallelo per job |
    | `MAX_ENGINE_PROCS` | autosize | processi `pdf2zh_next` simultanei |
    | `WORKER_COUNT` | `1` | numero di processi worker (per dividere le risorse) |
-   | `PDF_LLM_MODEL` | `inception/mercury-2.5` | modello LLM |
+   | `PDF_LLM_MODEL` | `openai/gpt-oss-120b` | modello LLM |
 
 2. **Pagina `/settings`** — la più semplice. Dal **computer che ospita Docker**
    apri <http://localhost:18080/settings>: trovi limiti, prestazioni, pulizia,

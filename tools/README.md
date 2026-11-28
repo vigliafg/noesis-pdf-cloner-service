@@ -5,7 +5,7 @@
 `pdf2zh_next` non espone il routing del provider: per forzare Groq su OpenRouter
 serve il campo `provider` nel body. Il proxy lo inietta **solo** per i modelli
 scelti (`PROXY_MODELS`, default `openai/gpt-oss-120b`; `*` = tutti), lasciando
-passare invariati gli altri modelli (DeepSeek, Gemini, Mercury…).
+passare invariati gli altri modelli (DeepSeek, Gemini, Mistral…).
 
 ```bash
 PROXY_PORT=8790 .venv/bin/python tools/provider_proxy.py    # in background

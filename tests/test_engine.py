@@ -1,5 +1,7 @@
 """Test del motore: chiave documento, cache versionata, anteprima, binario."""
 
+from unittest import mock
+
 import pytest
 
 from app.engine import CloneEngine, classify_engine_failure, find_pdf2zh_bin
@@ -99,7 +101,7 @@ def test_engine_injects_llm_env_into_subprocess(tmp_path, monkeypatch):
     pdf = make_pdf(tmp_path / "a.pdf", 1)
     engine = CloneEngine(
         tmp_path / "cache",
-        llm_model="inception/mercury-2.5",
+        llm_model="openai/gpt-oss-120b",
         llm_base_url="https://example.test/v1",
         api_key="segreta",
     )
@@ -129,7 +131,7 @@ def test_engine_injects_llm_env_into_subprocess(tmp_path, monkeypatch):
     assert captured["PDF_LANG_IN"] == "en"
     assert captured["PDF_LANG_OUT"] == "it"
     assert captured["PYTHONIOENCODING"] == "utf-8"
-    assert captured["PDF_LLM_MODEL"] == "inception/mercury-2.5"
+    assert captured["PDF_LLM_MODEL"] == "openai/gpt-oss-120b"
     assert captured["PDF_LLM_BASE_URL"] == "https://example.test/v1"
     assert captured["OPENROUTER_API_KEY"] == "segreta"
     # Versione attesa da pdf2zh_next (prefisso PDF2ZH_).
@@ -137,6 +139,33 @@ def test_engine_injects_llm_env_into_subprocess(tmp_path, monkeypatch):
     # La chiave non deve MAI comparire nella riga di comando (argv).
     assert all("segreta" not in str(a) for a in captured_cmd)
     assert "--openai-api-key" not in captured_cmd
+
+
+def test_textless_page_uses_original_without_engine(tmp_path, monkeypatch):
+    """Pagina senza testo (scansione): originale in cache, motore mai avviato.
+
+    Su una scansione BabelDOC fallisce ("The document contains no paragraphs")
+    e il worker persistente lo riporta come exit 1: inviare la pagina
+    produrrebbe un errore dopo minuti di attesa.
+    """
+    import pymupdf
+
+    pdf = tmp_path / "scan.pdf"
+    doc = pymupdf.open()
+    doc.new_page()  # pagina bianca, nessun testo estraibile
+    doc.save(pdf)
+    doc.close()
+    fake = tmp_path / "pdf2zh_next"
+    fake.write_text("#!/bin/sh\n")
+    engine = CloneEngine(tmp_path / "cache", pdf2zh_bin=fake)
+    run = mock.Mock()
+    monkeypatch.setattr(engine, "_run_engine", run)
+    out = engine.translate_page(pdf, engine.compute_doc_key(pdf), 0, "bing", "en", "it")
+    run.assert_not_called()
+    assert out.is_file()
+    assert out.read_bytes() == engine.ensure_split(
+        pdf, engine.compute_doc_key(pdf), 0
+    ).read_bytes()
 
 
 def test_google_clitranslator_command_roundtrips_windows_paths(tmp_path, monkeypatch):

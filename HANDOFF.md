@@ -115,7 +115,9 @@ priorità e parallelismo a livello pagina.
 3. **Licenze**: `pdf2zh_next`/BabelDOC/PyMuPDF sono **AGPL-3.0**; aggiunti
    `LICENSE` (AGPL-3.0) e `NOTICE`. La catena Google usa endpoint non ufficiali →
    **blocco da sciogliere prima del commerciale**. Spike legale + costi pianificati.
-4. **OCR assente**: le scansioni senza testo non producono output; seam pronto.
+4. **OCR assente**: le scansioni senza testo non producono output; il motore
+   ripiega sull'originale (stato ``empty``) **senza invocare pdf2zh_next**, così
+   non si paga l'attesa né un errore. Seam OCR pronto per una fase successiva.
 5. **PDF.js opzionale**: l'anteprima usa il server; per il rendering client
    locale va collocata la build in `app/static/vendor/pdfjs/`.
 6. **Scalabilità**: coda su DB con ruoli `api`/`worker` (multi-processo sullo

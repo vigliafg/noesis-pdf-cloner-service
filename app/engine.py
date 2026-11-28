@@ -13,7 +13,7 @@ Motori disponibili (identici al desktop):
 
 * ``google``  → catena gratuita ``gtranslate_cli.py`` via ``--clitranslator``
 * ``bing``    → traduttore Bing built-in di pdf2zh_next
-* ``llm``     → LLM via OpenRouter (flag pdf2zh ``--openai``; modello Mercury).
+* ``llm``     → LLM via OpenRouter (flag pdf2zh ``--openai``; gpt-oss-120b).
                  L'alias ``openai`` è accettato e normalizzato a ``llm``.
 """
 
@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Iterator
 
 from .metrics import ENGINE_PROCS, METRICS
-from .models import normalize_engine
+from .models import normalize_engine, normalize_llm_model
 from .pagelabels import build_page_labels
 
 log = logging.getLogger("noesis.engine")
@@ -47,7 +47,7 @@ CACHE_SCHEMA_VERSION = "1"
 # Marker di cache della feature sperimentale "motore veloce" (allineato a
 # ``engine_patch.PATCH_VERSION``).
 FAST_ENGINE_TAG = "fast1"
-DEFAULT_MODEL = "inception/mercury-2.5"
+DEFAULT_MODEL = "openai/gpt-oss-120b"
 DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"
 # Timeout per singola chiamata LLM (secondi): identico al desktop. Senza
 # ``--openai-timeout`` pdf2zh_next usa il proprio default, che può essere molto
@@ -332,7 +332,7 @@ class CloneEngine:
         self.max_engine_procs = max(1, int(max_engine_procs))
         self.page_timeout = int(page_timeout)
         self.cache_version = cache_version
-        self.llm_model = llm_model
+        self.llm_model = normalize_llm_model(llm_model) or DEFAULT_MODEL
         self.llm_base_url = llm_base_url
         self.llm_timeout = max(1, int(llm_timeout))
         # Rate limit per richiesta: configurabili come nel desktop.
@@ -873,6 +873,17 @@ class CloneEngine:
         self, src, doc_key, page, engine, lang_in, lang_out, out, pdf2zh, cancel_event
     ) -> Path:
         split = self.ensure_split(src, doc_key, page)
+        if not page_has_text(split):
+            # Pagina senza testo estraibile (scansione, copertina): non c'è
+            # nulla da tradurre e BabelDOC fallisce ("The document contains no
+            # paragraphs"), che il worker persistente riporta come exit 1. Si
+            # usa l'originale senza invocare il motore.
+            log.info(
+                "pagina %d (%s): nessun testo da tradurre, uso l'originale",
+                page + 1, engine,
+            )
+            shutil.copyfile(split, out)
+            return out
         t_flags, t_name = self._translator_flags(engine)
         work_dir = self.translated_root / "_tmp" / f"tmp_{doc_key[:12]}_{page:06d}_{engine}_{uuid.uuid4().hex[:8]}"
         shutil.rmtree(work_dir, ignore_errors=True)
@@ -911,34 +922,28 @@ class CloneEngine:
                 )
             monos = glob.glob(str(work_dir / "*.mono.pdf"))
             if not monos:
-                if page_has_text(split):
-                    # Anche con exit 0 il motore può essere fallito (es. 401
-                    # gestito internamente e scritto su stdout): classifica.
-                    code = _engine_failure_code(
-                        engine, result.stderr, result.stdout
-                    )
-                    if code is not None:
-                        log.warning("pdf2zh_next fallito (%s)", code)
-                        raise EngineError(f"{_FAILURE_MESSAGES[code]} [{code}]")
-                    detail = (result.stderr or "").strip().splitlines()
-                    if not detail:
-                        detail = [
-                            ln.strip()
-                            for ln in (result.stdout or "").splitlines()
-                            if ln.strip()
-                        ]
-                    tail = detail[-1][:200] if detail else ""
-                    raise EngineError(
-                        "il motore non ha tradotto la pagina"
-                        + (f": {tail}" if tail else "")
-                    )
-                # Pagina senza testo: il clone è la pagina stessa.
-                log.info(
-                    "pagina %d (%s): nessun testo da tradurre, uso l'originale",
-                    page + 1, t_name,
+                # La pagina ha testo (i senza testo escono prima): il motore
+                # non ha prodotto nulla, quindi la traduzione è fallita. Anche
+                # con exit 0 può essere un errore riconoscibile (es. 401
+                # gestito internamente e scritto su stdout): classifica.
+                code = _engine_failure_code(
+                    engine, result.stderr, result.stdout
                 )
-                shutil.copyfile(split, out)
-                return out
+                if code is not None:
+                    log.warning("pdf2zh_next fallito (%s)", code)
+                    raise EngineError(f"{_FAILURE_MESSAGES[code]} [{code}]")
+                detail = (result.stderr or "").strip().splitlines()
+                if not detail:
+                    detail = [
+                        ln.strip()
+                        for ln in (result.stdout or "").splitlines()
+                        if ln.strip()
+                    ]
+                tail = detail[-1][:200] if detail else ""
+                raise EngineError(
+                    "il motore non ha tradotto la pagina"
+                    + (f": {tail}" if tail else "")
+                )
             os.replace(monos[0], out)
             return out
         finally:

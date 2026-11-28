@@ -416,16 +416,18 @@ Il costo di una pagina già in cache è 0 (e la stima lo riflette).
 `ms_per_pagina` viene dallo **storico** (`usage`: durata/pagine per motore), con
 fallback ai default (`ESTIMATE_MS_PER_PAGE_*`).
 
-**Costo motore LLM** (OpenRouter/Mercury), calibrato su 15 pagine reali:
+**Costo motore LLM** (OpenRouter, default `openai/gpt-oss-120b`), calibrato su 15 pagine reali:
 
 ```
 token_in  = (chars_sorgente / 4) × 13.3
 token_out = token_in × 1.09
-costo_USD = token_in/1e6 × 0.04 + token_out/1e6 × 0.15
-# compatto:  costo_USD_pagina ≈ 6.8e-7 × chars_sorgente
+costo_USD = token_in/1e6 × 0.05 + token_out/1e6 × 0.25
+# compatto:  costo_USD_pagina ≈ 1.07e-6 × chars_sorgente
 ```
 
-Misura reale: range 2656–2670 (15 pagine, ~7.924 char/pagina) → **$0.08057**
+Nota: l'overhead (13.3) è ereditato dalla calibrazione Mercury; con
+gpt-oss-120b i prezzi sono $0,05/$0,25 per 1M, quindi la stima va
+ricontrollata sul campo (15 pagine, ~7.924 char/pagina ≈ **$0,13**).
 totali, **~$0.00537/pagina**; la stima naive dava $0.00040 (**~13× in meno**).
 Verifica incrociata su un altro range: stimato $0.005441 vs misurato $0.005371
 (~1%).

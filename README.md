@@ -822,12 +822,14 @@ curl -s -X POST http://127.0.0.1:18080/api/v1/jobs/estimate \
 ## Stima del costo (motore LLM)
 
 Per il motore `llm` il costo è stimato dal testo sorgente con l'equazione
-**calibrata empiricamente** su una traduzione reale (Mercury-2.5, 15 pagine):
+**calibrata empiricamente** su una traduzione reale (15 pagine); i prezzi sono
+quelli del default attuale `openai/gpt-oss-120b` ($0,05 / $0,25 per 1M token,
+openrouter.ai):
 
 ```
 token_in  = (chars_sorgente / 4) * 13.3       # 13.3 = fattore overhead (prompt/chunk)
 token_out = token_in * 1.09                    # caratteri tradotti / sorgente
-costo_USD = token_in/1e6 * 0.04 + token_out/1e6 * 0.15
+costo_USD = token_in/1e6 * 0.05 + token_out/1e6 * 0.25
 
 # in forma compatta (per pagina):
 costo_USD_pagina ≈ 6.8e-7 * chars_sorgente      # ≈ 0.0054 $ per una pagina da ~8.000 char
@@ -966,7 +968,7 @@ vuota vale come "non impostata". Le più utili:
 | `JANITOR_INTERVAL_SECONDS` | `600` | ogni quanto gira la pulizia automatica |
 | `PDF2ZH_BIN` | auto | percorso dell'eseguibile `pdf2zh_next` |
 | `OPENROUTER_API_KEY` | — | necessaria per il motore `llm` |
-| `PDF_LLM_MODEL` / `PDF_LLM_BASE_URL` | `inception/mercury-2.5` / OpenRouter | modello LLM |
+| `PDF_LLM_MODEL` / `PDF_LLM_BASE_URL` | `openai/gpt-oss-120b` / OpenRouter | modello LLM |
 | `PDF_LLM_TIMEOUT` | `90` | timeout per singola chiamata LLM (secondi), come il desktop |
 | `PDF_LLM_POOL_WORKERS` | preset (`4`, `8` con `fastest`) | richieste LLM in parallelo nella stessa pagina |
 | `PDF_LLM_REASONING_EFFORT` | preset (`minimal` con `fastest`) | effort per i modelli ragionativi |
@@ -993,8 +995,8 @@ Allineati al desktop `noesis-pdf-cloner` 0.1.12:
 
 | Preset | Patch/worker | Modello LLM | Pool | Reasoning | Prompt |
 |---|---|---|---|---|---|
-| `normal` | off | `inception/mercury-2.5` | 4 | — | — |
-| `fast` (default) | on | `inception/mercury-2.5` | 4 | — | — |
+| `normal` | off | `openai/gpt-oss-120b` | 4 | — | — |
+| `fast` (default) | on | `openai/gpt-oss-120b` | 4 | — | — |
 | `fastest` | on | `openai/gpt-oss-120b` | 8 | `minimal` | medico EN→IT |
 
 Il preset fornisce i **default**: una variabile d'ambiente esplicita (o

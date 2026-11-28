@@ -328,20 +328,18 @@ SETTINGS_SCHEMA: tuple[SettingSpec, ...] = (
         field="pdf2zh_bin",
     ),
     SettingSpec(
-        "PDF_LLM_MODEL", "choice", "inception/mercury-2.5", "engine",
+        "PDF_LLM_MODEL", "choice", "openai/gpt-oss-120b", "engine",
         desc_it="Modello LLM del motore `llm` (OpenRouter). Modelli consigliati "
                 "(modello più veloce/pulito: gpt-oss-120b).",
         desc_en="LLM model for the `llm` engine (OpenRouter). Recommended models "
                 "(fastest/cleanest: gpt-oss-120b).",
         field="llm_model",
         choices=(
-            "inception/mercury-2.5",
             "openai/gpt-oss-120b",
             "qwen/qwen3-30b-a3b-instruct-2507",
             "openai/gpt-6-luna",
         ),
         choice_labels=(
-            "Mercury — inception/mercury-2.5",
             "gpt-oss-120B — openai/gpt-oss-120b",
             "qwen3-30B (economico) — qwen/qwen3-30b-a3b-instruct-2507",
             "gpt-6-luna — openai/gpt-6-luna",
