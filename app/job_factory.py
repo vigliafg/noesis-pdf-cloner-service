@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .config import Settings
 from .engine import CloneEngine
+from . import ocr_scans
 from .models import DocumentRecord, JobRecord, JobState, RangeMode
 from .pages import parse_pages
 from .security import sanitize_stem
@@ -36,6 +37,12 @@ def build_engine(settings: Settings, *, api_key: str | None = None) -> CloneEngi
     ``api_key`` serve al BYOK: la chiave del job (mai salvata) ha la precedenza
     su quella del servizio.
     """
+    key = api_key or settings.openrouter_api_key
+    ocr_config = (
+        ocr_scans.OcrConfig(api_key=key, model=settings.ocr_model)
+        if settings.ocr_scans and key
+        else None
+    )
     return CloneEngine(
         settings.cache_root,
         pdf2zh_bin=settings.pdf2zh_bin,
@@ -47,7 +54,7 @@ def build_engine(settings: Settings, *, api_key: str | None = None) -> CloneEngi
         llm_timeout=settings.llm_timeout,
         qps_google=settings.qps_google,
         qps_bing=settings.qps_bing,
-        api_key=api_key or settings.openrouter_api_key,
+        api_key=key,
         llm_pool_workers=settings.llm_pool_workers,
         fast_engine=settings.fast_engine,
         fast_flags=settings.fast_flags,
@@ -56,6 +63,8 @@ def build_engine(settings: Settings, *, api_key: str | None = None) -> CloneEngi
         llm_json_mode=settings.llm_json_mode,
         numeric_lists=settings.numeric_lists,
         llm_system_prompt=settings.llm_system_prompt,
+        ocr_config=ocr_config,
+        ocr_enabled=bool(settings.ocr_scans and ocr_config),
     )
 
 

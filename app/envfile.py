@@ -328,6 +328,24 @@ SETTINGS_SCHEMA: tuple[SettingSpec, ...] = (
         field="pdf2zh_bin",
     ),
     SettingSpec(
+        "OCR_SCANS", "bool", "false", "engine",
+        desc_it="OCR delle pagine scansionate con Mistral (OpenRouter): circa "
+                "$0,002 per pagina. Le pagine diventano Markdown senza layout "
+                "(niente clone della scansione).",
+        desc_en="OCR for scanned pages with Mistral (OpenRouter): about "
+                "$0.002 per page. Pages become Markdown without layout "
+                "(no scan clone).",
+        field="ocr_scans",
+    ),
+    SettingSpec(
+        "OCR_MODEL", "str", "google/gemini-2.5-flash-lite", "engine",
+        desc_it="Modello di appoggio per la richiesta OCR (il testo arriva "
+                "dalle annotazioni del file-parser).",
+        desc_en="Support model for the OCR request (text comes from the "
+                "file-parser annotations).",
+        field="ocr_model",
+    ),
+    SettingSpec(
         "PDF_LLM_MODEL", "choice", "openai/gpt-oss-120b", "engine",
         desc_it="Modello LLM del motore `llm` (OpenRouter). Modelli consigliati "
                 "(modello più veloce/pulito: gpt-oss-120b).",

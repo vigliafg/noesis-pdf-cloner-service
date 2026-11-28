@@ -1,6 +1,6 @@
 # Handoff — noesis-pdf-cloner-service
 
-*Data: 2026-10-27 · versione 0.2.1, allineata al desktop 0.2.1 · Repository pubblico:
+*Data: 2026-11-28 · versione 0.2.2, allineata al desktop 0.2.2 · Repository pubblico:
 `git@github.com:vigliafg/noesis-pdf-cloner-service.git` (SSH, branch `main`).*
 
 Servizio **server + TUI + CLI headless** derivato da `noesis-pdf-cloner`: traduce
@@ -343,3 +343,16 @@ Modello e base URL sono già configurabili via `PDF_LLM_MODEL`/`PDF_LLM_BASE_URL
 
 Nota: l'allowlist account-wide di OpenRouter è stata valutata e **scartata**
 (globale: blocca DeepSeek/Gemini) a favore del proxy per-richiesta.
+
+### OCR scansioni (0.2.2)
+
+- `app/ocr_scans.py` (Mistral via OpenRouter → Markdown + immagini) e
+  `app/text_translate.py` (traduzione Markdown Google/Microsoft/LLM), allineati
+  al desktop.
+- `app/engine.py`: le pagine senza testo, con `OCR_SCANS=1`, producono un
+  Markdown tradotto e un **PDF hardcopy** (testo + figure), senza pdf2zh.
+  Cache tag OCR separata; il Markdown resta in cache (nessun nuovo costo).
+- `OCR_SCANS`/`OCR_MODEL` in Impostazioni/env; il worker/job_factory passano la
+  configurazione al motore. Il web continua a mostrare il PDF hardcopy (il
+  viewer Markdown è desktop-only).
+- Test: `tests/test_ocr_scans.py`, `tests/test_ocr_engine.py`.

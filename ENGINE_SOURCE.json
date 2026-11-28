@@ -1,15 +1,17 @@
 {
   "desktop_repo": "/home/vigliafg/Documenti/GitHub/noesis-pdf-cloner",
-  "desktop_version": "0.2.1",
-  "desktop_commit": "4c19e5d",
-  "synced_at": "2026-10-27T21:00:00+00:00",
+  "desktop_version": "0.2.2",
+  "desktop_commit": "ccfd47c",
+  "synced_at": "2026-11-28T12:00:00+00:00",
   "shared": [
     "clone_engine.py → app/engine.py (adattato: stato per documento, cache versionata, worker)",
     "gtranslate_cli.py → app/gtranslate_cli.py",
     "engine_patch.py → app/engine_patch.py",
     "engine_wrapper.py → app/engine_wrapper.py",
     "engine_client.py → app/engine_client.py",
-    "pagelabels.py → app/pagelabels.py"
+    "pagelabels.py → app/pagelabels.py",
+    "ocr_scans.py → app/ocr_scans.py (OCR Mistral → Markdown, adattato al doc_key)",
+    "text_translate.py → app/text_translate.py (traduzione Markdown)"
   ],
   "contract": [
     "ENGINES e ENGINE_ALIASES",
@@ -21,6 +23,7 @@
   "notes": [
     "La parità è verificata da tests/test_desktop_parity.py quando il checkout desktop è presente.",
     "app/engine.py non è byte-identico: aggiunge stato per documento, cache versionata, lock inter-processo, cancel e anteprime.",
-    "2026-10-27: engine_client.py allineato nei due repo (run() serializzata con _run_lock; regressione coperta da test in entrambi)."
+    "2026-10-27: engine_client.py allineato nei due repo (run() serializzata con _run_lock; regressione coperta da test in entrambi).",
+    "2026-11-28: percorso OCR delle scansioni allineato (Markdown + PDF hardcopy); OCR_SCANS/OCR_MODEL."
   ]
 }

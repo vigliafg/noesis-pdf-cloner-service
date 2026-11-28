@@ -141,6 +141,9 @@ class Settings:
     openrouter_api_key: str = ""
     llm_model: str = "openai/gpt-oss-120b"
     llm_base_url: str = "https://openrouter.ai/api/v1"
+    # OCR delle pagine scansionate (Mistral via OpenRouter → Markdown).
+    ocr_scans: bool = False
+    ocr_model: str = "google/gemini-2.5-flash-lite"
     # Timeout per singola chiamata LLM (secondi), allineato al desktop.
     llm_timeout: int = 90
     # Rate limit pdf2zh_next per i motori gratuiti (allineato al desktop).
@@ -302,6 +305,8 @@ class Settings:
                 normalize_llm_model(_env_str("PDF_LLM_MODEL"))
                 or preset_cfg["model"]
             ),
+            ocr_scans=_env_bool("OCR_SCANS", False),
+            ocr_model=_env_str("OCR_MODEL", "google/gemini-2.5-flash-lite"),
             llm_base_url=_env_str("PDF_LLM_BASE_URL", "https://openrouter.ai/api/v1"),
             llm_timeout=_env_int("PDF_LLM_TIMEOUT", 90),
             qps_google=_env_int("QPS_GOOGLE", 2),

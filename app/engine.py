@@ -36,6 +36,7 @@ import zipfile
 from pathlib import Path
 from typing import Iterator
 
+from . import ocr_scans, text_translate
 from .metrics import ENGINE_PROCS, METRICS
 from .models import normalize_engine, normalize_llm_model
 from .pagelabels import build_page_labels
@@ -319,6 +320,8 @@ class CloneEngine:
         llm_json_mode: bool = False,
         numeric_lists: bool = False,
         llm_system_prompt: str = "",
+        ocr_config=None,
+        ocr_enabled: bool = False,
     ) -> None:
         self.cache_root = Path(cache_root)
         self.split_root = self.cache_root / "split"
@@ -351,6 +354,9 @@ class CloneEngine:
         # Opt-in: riconoscimento liste numerate/alfabetiche (patch runtime).
         self.numeric_lists = bool(numeric_lists)
         self.llm_system_prompt = (llm_system_prompt or "").strip()
+        # OCR delle pagine scansionate (Mistral via OpenRouter → Markdown).
+        self.ocr_config = ocr_config
+        self.ocr_enabled = bool(ocr_enabled)
         self._worker_client = None
         self._worker_lock = threading.Lock()
         self._locks: dict[str, threading.Lock] = {}
@@ -407,6 +413,37 @@ class CloneEngine:
     def split_path(self, doc_key: str, page: int) -> Path:
         return self.split_root / doc_key / f"page_{page:06d}.pdf"
 
+    def _ocr_tag(self) -> str:
+        config = self.ocr_config
+        return config.tag() if config is not None else ocr_scans.OcrConfig("").tag()
+
+    def ocr_markdown_path(self, doc_key: str, page: int) -> Path:
+        return (
+            self.split_root / doc_key / self._ocr_tag()
+            / f"page_{page:06d}.md"
+        )
+
+    def ocr_assets_dir(self, doc_key: str, page: int) -> Path:
+        return (
+            self.split_root / doc_key / self._ocr_tag()
+            / "assets" / f"page_{page:06d}"
+        )
+
+    def markdown_path(
+        self, doc_key: str, page: int, engine: str, lang_in: str, lang_out: str
+    ) -> Path | None:
+        path = self.translated_markdown_path(
+            doc_key, page, engine, lang_in, lang_out
+        )
+        return path if path.is_file() else None
+
+    def translated_markdown_path(
+        self, doc_key: str, page: int, engine: str, lang_in: str, lang_out: str
+    ) -> Path:
+        return self.translated_path_for(
+            doc_key, page, engine, lang_in, lang_out
+        ).with_suffix(".md")
+
     def translated_path_for(
         self,
         doc_key: str,
@@ -415,12 +452,15 @@ class CloneEngine:
         lang_in: str,
         lang_out: str,
     ) -> Path:
+        tag = self._version_tag()
+        if self.ocr_markdown_path(doc_key, page).is_file():
+            tag += "-" + self._ocr_tag()
         return (
             self.translated_root
             / doc_key
             / engine
             / f"{lang_in}-{lang_out}"
-            / self._version_tag()
+            / tag
             / f"page_{page:06d}.pdf"
         )
 
@@ -826,19 +866,33 @@ class CloneEngine:
         lang_out: str,
         cancel_event: threading.Event | None = None,
     ) -> Path:
-        """Traduce una pagina (0-based) e ritorna il PDF tradotto in cache."""
+        """Traduce una pagina (0-based) e ritorna il PDF tradotto in cache.
+
+        Pagine scansionate con OCR attivo: Mistral → Markdown → traduzione →
+        PDF hardcopy (senza layout). Le pagine native restano pdf2zh_next.
+        """
         engine = normalize_engine(engine)
         if engine not in ENGINES:
             engine = "google"
         out = self.translated_path_for(doc_key, page, engine, lang_in, lang_out)
-        if out.is_file():
+        split = self.ensure_split(src, doc_key, page)
+        scanned = not page_has_text(split)
+        ocr_md = self.ocr_markdown_path(doc_key, page)
+        ocr_pending = scanned and self.ocr_enabled and not ocr_md.is_file()
+        if out.is_file() and not ocr_pending:
             return out
-
-        pdf2zh = self.pdf2zh_bin()
-        if pdf2zh is None:
-            raise EngineNotFoundError(
-                "pdf2zh_next non trovato: installa il motore (.venv2) o imposta PDF2ZH_BIN"
+        if scanned and self.ocr_enabled:
+            return self._translate_ocr_page(
+                src, doc_key, page, engine, lang_in, lang_out, cancel_event
             )
+
+        pdf2zh = None
+        if not scanned:
+            pdf2zh = self.pdf2zh_bin()
+            if pdf2zh is None:
+                raise EngineNotFoundError(
+                    "pdf2zh_next non trovato: installa il motore (.venv2) o imposta PDF2ZH_BIN"
+                )
         if engine == "llm" and not (self.api_key or os.environ.get("OPENROUTER_API_KEY")):
             raise EngineError("OPENROUTER_API_KEY non impostata per il motore LLM")
 
@@ -851,6 +905,109 @@ class CloneEngine:
                 return self._translate_uncached(
                     src, doc_key, page, engine, lang_in, lang_out, out, pdf2zh, cancel_event
                 )
+
+    def _ocr_llm_options(self, engine: str) -> dict | None:
+        if normalize_engine(engine) != "llm":
+            return None
+        return {
+            "model": self.llm_model,
+            "base_url": self.llm_base_url,
+            "api_key": self.api_key or os.environ.get("OPENROUTER_API_KEY", ""),
+            "system_prompt": self.llm_system_prompt,
+            "timeout": self.llm_timeout,
+        }
+
+    def _page_label(self, src: str | Path, page: int) -> str:
+        try:
+            return self.page_labels(src)[page]
+        except Exception:  # noqa: BLE001 — etichette assenti/errore
+            return str(page + 1)
+
+    def _ensure_ocr_markdown(
+        self, doc_key: str, page: int, split: Path, src: str | Path,
+        cancel_event: threading.Event | None,
+    ) -> Path:
+        md = self.ocr_markdown_path(doc_key, page)
+        if md.is_file():
+            return md
+        if self.ocr_config is None:
+            raise EngineError(
+                "OCR non configurato: serve OPENROUTER_API_KEY (e OCR_SCANS=1)"
+            )
+        page_data = ocr_scans.ocr_page(
+            split, self.ocr_config, page_label=self._page_label(src, page)
+        )
+        if cancel_event is not None and cancel_event.is_set():
+            raise TranslationCancelled("annullato")
+        ocr_scans.write_ocr_page(page_data, md, self.ocr_assets_dir(doc_key, page))
+        log.info(
+            "pagina %d: Markdown OCR pronto (%d immagini)",
+            page + 1, len(page_data.images),
+        )
+        return md
+
+    def _translate_ocr_page(
+        self, src, doc_key, page, engine, lang_in, lang_out, cancel_event
+    ) -> Path:
+        split = self.ensure_split(src, doc_key, page)
+        lock_file = split.parent / f".ocr_{page:06d}.lock"
+        with self._lock_for(f"ocr:{doc_key}:{page}:{engine}"):
+            with interprocess_lock(lock_file):
+                md = self._ensure_ocr_markdown(
+                    doc_key, page, split, src, cancel_event
+                )
+                # Il tag OCR esiste solo ora (dipende dal Markdown in cache).
+                out = self.translated_path_for(
+                    doc_key, page, engine, lang_in, lang_out
+                )
+                out.parent.mkdir(parents=True, exist_ok=True)
+                if out.is_file():
+                    return out
+                llm = self._ocr_llm_options(engine)
+                body, images = ocr_scans.read_ocr_page(
+                    md, self.ocr_assets_dir(doc_key, page)
+                )
+                translated = ocr_scans.translate_markdown(
+                    body, lang_in, lang_out, engine, llm=llm
+                )
+                captions = [image.caption for image in images]
+                if captions:
+                    try:
+                        joined = ocr_scans.translate_markdown(
+                            "\n\n".join(captions), lang_in, lang_out,
+                            engine, llm=llm,
+                        )
+                        parts = joined.split("\n\n")
+                        if len(parts) == len(captions):
+                            for image, caption in zip(images, parts):
+                                image.caption = caption.strip()
+                    except Exception:  # noqa: BLE001 — didascalie non bloccanti
+                        log.warning(
+                            "traduzione didascalie fallita pagina %d", page + 1
+                        )
+                label = self._page_label(src, page)
+                md_out = out.with_suffix(".md")
+                md_out.write_text(
+                    ocr_scans.append_figures(
+                        translated, images,
+                        assets_dir=self.ocr_assets_dir(doc_key, page),
+                        page_label=label,
+                    ),
+                    encoding="utf-8",
+                )
+                import pymupdf  # noqa: PLC0415
+
+                with pymupdf.open(str(split)) as doc:
+                    rect = doc[0].rect
+                pages = ocr_scans.build_pdf_from_markdown(
+                    translated, images, out,
+                    width=rect.width, height=rect.height, page_label=label,
+                )
+                log.info(
+                    "pagina %d: Markdown tradotto (%s), hardcopy %d pagina/e",
+                    page + 1, engine, pages,
+                )
+                return out
 
     def _engine_env(self, lang_in: str, lang_out: str) -> dict:
         """Ambiente per il motore (subprocess o worker persistente)."""

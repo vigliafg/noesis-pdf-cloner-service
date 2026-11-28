@@ -51,6 +51,15 @@ class JobRunner:
     def engine_for(self, job: JobRecord) -> CloneEngine:
         # Chiave BYOK del job (se presente) oppure chiave del server.
         api_key = self.take_job_key(job.job_id) or self.settings.openrouter_api_key
+        from . import ocr_scans as ocr_module  # noqa: PLC0415
+
+        ocr_config = (
+            ocr_module.OcrConfig(
+                api_key=api_key, model=self.settings.ocr_model
+            )
+            if self.settings.ocr_scans and api_key
+            else None
+        )
         return CloneEngine(
             self.settings.cache_root,
             pdf2zh_bin=self.settings.pdf2zh_bin,
@@ -71,6 +80,8 @@ class JobRunner:
             llm_json_mode=self.settings.llm_json_mode,
             numeric_lists=self.settings.numeric_lists,
             llm_system_prompt=self.settings.llm_system_prompt,
+            ocr_config=ocr_config,
+            ocr_enabled=bool(self.settings.ocr_scans and ocr_config),
         )
 
     def run(self, job: JobRecord, cancel_event: threading.Event):

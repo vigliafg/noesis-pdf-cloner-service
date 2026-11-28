@@ -722,7 +722,7 @@ che usa la stessa pipeline e la stessa cache.
 
 ## Stato del progetto
 
-**Funzionante** (v0.2.1, allineata al desktop 0.2.1). Verificato end-to-end su
+**Funzionante** (v0.2.2, allineata al desktop 0.2.2). Verificato end-to-end su
 PDF reali del corpus: upload, anteprima, stima, coda, traduzione, download — da
 **server**, **TUI** e **CLI**; 10 casi e2e da 10 pagine per la TUI e 10 per il
 desktop, con controllo del PDF prodotto (pagine, testo tradotto, formato,
@@ -743,7 +743,7 @@ Le release sono **multipiattaforma**, sullo stesso schema dei desktop:
 | GHCR | linux/amd64 + linux/arm64 | `ghcr.io/vigliafg/noesis-pdf-cloner-service` |
 
 Il workflow `.github/workflows/release.yml` parte con un tag `v*`; `docker.yml`
-pubblica sulla stessa tag le immagini **multi-arch** (`v0.2.1`, `0.2.1`,
+pubblica sulla stessa tag le immagini **multi-arch** (`v0.2.2`, `0.2.2`,
 `0.2`, `latest`, `sha-<commit>`). Ogni release include `SHA256SUMS.txt`.
 
 > I binari standalone contengono **la CLI** (`noesis-cloner`): il server si
@@ -752,8 +752,8 @@ pubblica sulla stessa tag le immagini **multi-arch** (`v0.2.1`, `0.2.1`,
 > via Docker, dove è già incluso). È la stessa separazione del desktop.
 
 ```bash
-git tag v0.2.1
-git push origin v0.2.1
+git tag v0.2.2
+git push origin v0.2.2
 ```
 
 ## Architettura
@@ -969,6 +969,7 @@ vuota vale come "non impostata". Le più utili:
 | `PDF2ZH_BIN` | auto | percorso dell'eseguibile `pdf2zh_next` |
 | `OPENROUTER_API_KEY` | — | necessaria per il motore `llm` |
 | `PDF_LLM_MODEL` / `PDF_LLM_BASE_URL` | `openai/gpt-oss-120b` / OpenRouter | modello LLM |
+| `OCR_SCANS` / `OCR_MODEL` | `false` / `google/gemini-2.5-flash-lite` | OCR Mistral delle scansioni (Markdown, ~$0,002/pagina) |
 | `PDF_LLM_TIMEOUT` | `90` | timeout per singola chiamata LLM (secondi), come il desktop |
 | `PDF_LLM_POOL_WORKERS` | preset (`4`, `8` con `fastest`) | richieste LLM in parallelo nella stessa pagina |
 | `PDF_LLM_REASONING_EFFORT` | preset (`minimal` con `fastest`) | effort per i modelli ragionativi |
@@ -1035,7 +1036,9 @@ app/
 ├── pagelabels.py    espansione /PageLabels
 ├── auth.py          seam identità (anonimo ora)
 ├── quota.py         seam quota/usage
-├── ocr.py           seam OCR
+├── ocr.py           gate OCR (scansioni)
+├── ocr_scans.py     OCR Mistral → Markdown + PDF hardcopy
+├── text_translate.py traduzione Markdown (Google/Microsoft/LLM)
 ├── sse.py           streaming SSE
 ├── janitor.py       retention
 ├── metrics.py       metriche Prometheus

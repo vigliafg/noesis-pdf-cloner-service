@@ -1,8 +1,9 @@
-"""Seam OCR.
+"""Gate OCR delle pagine scansionate.
 
-Rileva se una pagina è priva di testo estraibile (scansione). Oggi non esegue
-OCR: segnala soltanto la condizione, così la pipeline può mostrarla nel log e
-in futuro attivare un backend OCR (Tesseract/cloud) dietro ``FEATURE_OCR``.
+Il percorso vero è in :mod:`app.ocr_scans` (Mistral OCR via OpenRouter →
+Markdown → PDF hardcopy) ed è attivato da ``OCR_SCANS=1`` (o dal vecchio seam
+``FEATURE_OCR``). Qui restano l'interruttore e il rilevamento della pagina
+senza testo usati dal log della pipeline.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from .config import Settings
 
 
 def is_enabled(settings: Settings) -> bool:
-    return settings.feature_ocr
+    return bool(settings.ocr_scans or settings.feature_ocr)
 
 
 def page_needs_ocr(pdf_path: str | Path, page: int) -> bool:
