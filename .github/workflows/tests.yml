@@ -24,7 +24,7 @@ jobs:
       - name: Crea venv e installa le dipendenze
         run: |
           uv venv --python 3.12
-          uv pip install -q -r requirements.txt pytest httpx
+          uv pip install -q -r requirements.txt -r requirements-tui.txt pytest httpx
       - name: Test
         run: uv run --no-sync python -m pytest -q
 
